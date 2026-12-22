@@ -66,3 +66,4 @@ select{background:var(--panel2);color:var(--text);border:1px solid var(--line);b
 .decisions .d-e{font-size:13px;margin-top:2px}
 .foot{padding:8px 0 30px;text-align:center}
 .empty{color:var(--muted);text-align:center;padding:18px}
+@media (max-width:600px){.top{position:static}.top-in{padding:12px 14px}h1{font-size:19px}#subtitle{font-size:12px}.wrap{padding:0 12px}.kpi .v{font-size:20px}.heat{min-width:0;border-spacing:3px}.heat td{padding:6px 2px;font-size:12px}.heat td .sub{font-size:10px}.heat th.coin{font-size:12px}}

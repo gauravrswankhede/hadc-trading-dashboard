@@ -27,6 +27,24 @@
 <main class="wrap">
   <div id="error" class="error" hidden></div>
 
+  <section class="card vs">
+    <div class="card-h">
+      <h2>Head to head: follow vs reverse</h2>
+      <p class="muted small" id="vs-note"></p>
+    </div>
+    <div class="vs-grid" id="vs"></div>
+    <div class="chart-box vs-chart"><canvas id="vs-equity"></canvas></div>
+  </section>
+
+  <div class="strat-bar">
+    <span class="muted small">Show details for</span>
+    <div class="seg seg-big" role="group" aria-label="Strategy">
+      <button type="button" class="on" data-strat="follow">Follow HADC</button>
+      <button type="button" data-strat="reverse">Reverse HADC</button>
+    </div>
+    <span id="strat-note" class="muted small"></span>
+  </div>
+
   <section class="kpis" id="kpis" aria-label="Key numbers"></section>
 
   <section class="card">

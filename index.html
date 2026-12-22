@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HADC paper trading</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230f172a'/><path d='M6 22l6-7 5 4 9-10' stroke='%2322c55e' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div>
+      <h1 id="title">HADC paper trading</h1>
+      <p id="subtitle" class="muted"></p>
+    </div>
+    <div class="top-actions">
+      <span id="updated" class="muted small">Loading…</span>
+      <button id="refresh" class="btn" type="button" aria-label="Refresh now">Refresh</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="error" class="error" hidden></div>
+
+  <section class="kpis" id="kpis" aria-label="Key numbers"></section>
+
+  <section class="card">
+    <div class="card-h">
+      <h2>Live charts at a glance</h2>
+      <p class="muted small">P&amp;L after fees per coin and timeframe. Tap a cell to see its trades.</p>
+    </div>
+    <div class="grid-scroll"><table class="heat" id="heat"></table></div>
+    <div class="legend small muted">
+      <span><i class="sw sw-pos"></i>Live, in profit</span>
+      <span><i class="sw sw-neg"></i>Live, in loss</span>
+      <span><i class="sw sw-new"></i>Live, no closed trades yet</span>
+      <span><i class="sw sw-off"></i>Paused</span>
+    </div>
+  </section>
+
+  <div class="two">
+    <section class="card">
+      <div class="card-h">
+        <h2>Equity curve</h2>
+        <div class="seg" role="group" aria-label="Which charts">
+          <button type="button" class="on" data-eq="live">Live charts</button>
+          <button type="button" data-eq="all">All charts</button>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="equity"></canvas></div>
+    </section>
+    <section class="card">
+      <div class="card-h">
+        <h2>Best and worst charts</h2>
+        <p class="muted small">Closed trades, after fees</p>
+      </div>
+      <div class="chart-box"><canvas id="ranking"></canvas></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-h">
+      <h2>Open trades</h2>
+      <p class="muted small" id="open-note">Marked to the latest Binance price</p>
+    </div>
+    <div class="table-scroll"><table class="tbl" id="open"></table></div>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <h2>All trades</h2>
+      <div class="filters">
+        <select id="f-coin" aria-label="Coin"></select>
+        <select id="f-tf" aria-label="Timeframe"></select>
+        <select id="f-res" aria-label="Result">
+          <option value="">All results</option>
+          <option value="WIN">Wins</option>
+          <option value="LOSS">Losses</option>
+          <option value="open">Open</option>
+        </select>
+        <select id="f-live" aria-label="Status">
+          <option value="live">Live charts only</option>
+          <option value="">Live and paused</option>
+        </select>
+      </div>
+    </div>
+    <p class="muted small" id="trades-sum"></p>
+    <div class="table-scroll"><table class="tbl" id="trades"></table></div>
+    <button id="more" class="btn ghost" type="button" hidden>Show more</button>
+  </section>
+
+  <section class="card">
+    <div class="card-h">
+      <h2>Decision log</h2>
+      <p class="muted small">What was changed, and why</p>
+    </div>
+    <ol class="decisions" id="decisions"></ol>
+  </section>
+
+  <footer class="muted small foot">
+    Paper trading only, no real money. Data comes from the published copy of the tracking sheet and refreshes every minute.
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

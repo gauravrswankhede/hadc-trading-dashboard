@@ -20,6 +20,12 @@ window.DASH_CONFIG = {
     { name: "Trades 1h", gid: "60", tf: 60 }
   ],
 
+  // Two strategies run side by side on the same HADC alerts:
+  //   "Follow HADC"  = take each call as given
+  //   "Reverse HADC" = take the opposite side of each call
+  // The head-to-head panel counts trades opened at or after this time (IST, M/D/YYYY H:MM).
+  compareFrom: "12/22/2026 23:00:00",
+
   tradeSize: 1000,
   feePerTrade: 1,
   refreshSeconds: 60,

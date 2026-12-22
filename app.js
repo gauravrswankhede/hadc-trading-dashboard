@@ -4,8 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const TF_LABEL = { 5: "5m", 15: "15m", 30: "30m", 45: "45m", 60: "1h", 240: "4h", 1440: "1D" };
   const tfLabel = (m) => TF_LABEL[m] || m + "m";
-  let state = { trades: [], charts: {}, decisions: [], prices: {}, eqMode: "live", shown: 50, cellFilter: null };
-  let eqChart, rankChart;
+  let state = { trades: [], charts: {}, decisions: [], prices: {}, eqMode: "live", shown: 50, strat: "follow", allTrades: [] };
+  let eqChart, rankChart, vsChart;
 
   // ---------- helpers ----------
   function csvUrl(gid) {
@@ -83,7 +83,7 @@
           trades.push(t);
         });
       });
-      state.trades = trades; state.charts = charts;
+      state.allTrades = trades; state.charts = charts; applyStrategy();
       state.decisions = dec.slice(1).filter((r) => r[0]);
       await loadPrices();
       render();
@@ -97,13 +97,36 @@
   }
 
   async function loadPrices() {
-    const syms = [...new Set(state.trades.filter((t) => t.status === "open" && /BINANCE/i.test(t.symbol)).map((t) => t.symbol.replace(/^.*:/, "")))];
+    const syms = [...new Set(state.allTrades.filter((t) => t.status === "open" && /BINANCE/i.test(t.symbol)).map((t) => t.symbol.replace(/^.*:/, "")))];
     if (!syms.length || !C.livePriceUrl) return;
     try {
       const r = await fetch(C.livePriceUrl + "?symbols=" + encodeURIComponent(JSON.stringify(syms)));
       const j = await r.json();
       (Array.isArray(j) ? j : []).forEach((p) => (state.prices[p.symbol] = parseFloat(p.price)));
     } catch (e) { /* prices optional */ }
+  }
+
+  // Reverse HADC: same alerts, opposite side. Move flips sign; fees still apply.
+  function flip(t) {
+    const r = Object.assign({}, t);
+    r.side = t.side === "LONG" ? "SHORT" : t.side === "SHORT" ? "LONG" : t.side;
+    r.move = t.move == null ? null : -t.move;
+    if (t.status === "closed" && t.move != null) {
+      r.pnl = +((r.move / 100) * C.tradeSize - C.feePerTrade).toFixed(2);
+      r.result = r.pnl > 0 ? "WIN" : "LOSS";
+    } else { r.pnl = null; r.result = ""; }
+    return r;
+  }
+  const cmpStart = () => parseTime(C.compareFrom);
+  const since = (list) => { const s = cmpStart(); return s ? list.filter((t) => t.entryTime && t.entryTime >= s) : list; };
+  function applyStrategy() {
+    // Follow shows everything since the fresh start; Reverse only exists from compareFrom.
+    state.trades = state.strat === "reverse" ? since(state.allTrades).map(flip) : state.allTrades;
+    const s = cmpStart();
+    $("strat-note").textContent = state.strat === "reverse"
+      ? "Reversed calls, trades opened since " + fmtTime(s)
+      : "HADC's own calls, all trades since the fresh start on 22 Dec";
+    document.body.classList.toggle("rev", state.strat === "reverse");
   }
 
   function unreal(t) {
@@ -136,9 +159,49 @@
       ["Win rate", pct(sL.wr), "", sL.wins + " wins · " + (sL.closed - sL.wins) + " losses"],
       ["Profit factor", sL.pf == null ? "–" : sL.pf.toFixed(2), sL.pf >= 1 ? "pos" : sL.pf ? "neg" : "", "Avg win " + money(sL.avgW) + " · avg loss " + money(sL.avgL)],
       ["Open trades", String(open.length), "", "Unrealised " + money(ur)],
-      ["All charts, ever", money(sA.pnl), cls(sA.pnl), sA.closed + " trades incl. " + (nAll - nLive) + " paused charts"]
+      ["All charts incl. paused", money(sA.pnl), cls(sA.pnl), sA.closed + " trades incl. " + (nAll - nLive) + " paused charts"]
     ].map(([l, v, c, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v ${c}">${v}</div><div class="s">${s}</div></div>`).join("");
-    renderHeat(); renderEquity(); renderRanking(); renderOpen(open); renderFilters(); renderTrades(); renderDecisions();
+    renderVs(); renderHeat(); renderEquity(); renderRanking(); renderOpen(open); renderFilters(); renderTrades(); renderDecisions();
+  }
+
+  function summary(list) {
+    const live = list.filter((t) => t.live);
+    const s = stats(live);
+    const open = live.filter((t) => t.status === "open");
+    const ur = open.map(unreal).filter(Boolean).reduce((a, u) => a + u.pnl, 0);
+    return Object.assign(s, { open: open.length, ur, total: s.pnl + ur });
+  }
+  function renderVs() {
+    const base = since(state.allTrades);
+    const F = summary(base), R = summary(base.map(flip));
+    const s = cmpStart();
+    $("vs-note").textContent = "Live charts only · trades opened since " + fmtTime(s) + " · open trades marked to Binance";
+    const lead = F.total === R.total ? "" : F.total > R.total ? "f" : "r";
+    const col = (name, x, k, sub) => `<div class="vs-col ${lead === k ? "lead" : ""}">
+      <h3>${name}${lead === k ? '<span class="badge">Ahead</span>' : ""}</h3>
+      <div class="muted small">${sub}</div>
+      <div class="big ${cls(x.pnl)}">${money(x.pnl)}</div>
+      <dl><dt>Closed trades</dt><dd>${x.closed}</dd>
+      <dt>Win rate</dt><dd>${pct(x.wr)}</dd>
+      <dt>Profit factor</dt><dd>${x.pf == null ? "–" : x.pf.toFixed(2)}</dd>
+      <dt>Open now</dt><dd>${x.open} · <span class="${cls(x.ur)}">${money(x.ur)}</span></dd>
+      <dt>Incl. open</dt><dd class="${cls(x.total)}">${money(x.total)}</dd></dl></div>`;
+    $("vs").innerHTML = col("Follow HADC", F, "f", "Take each call as given") + col("Reverse HADC", R, "r", "Take the opposite side");
+    const a = series(base.filter((t) => t.live)), b = series(base.filter((t) => t.live).map(flip));
+    const xs = [...new Set([...a, ...b].map((p) => +p.x))].sort((p, q) => p - q);
+    const at = (pts) => { let i = 0, v = 0; return xs.map((x) => { while (i < pts.length && +pts[i].x <= x) v = pts[i++].y; return v; }); };
+    const labels = ["Start"].concat(xs.map((x) => fmtTime(new Date(x))));
+    if (vsChart) vsChart.destroy();
+    vsChart = new Chart($("vs-equity"), {
+      type: "line",
+      data: { labels, datasets: [
+        { label: "Follow HADC", data: [0].concat(at(a)), borderColor: "#38bdf8", stepped: true, pointRadius: 0, borderWidth: 2 },
+        { label: "Reverse HADC", data: [0].concat(at(b)), borderColor: "#a78bfa", stepped: true, pointRadius: 0, borderWidth: 2 }] },
+      options: { responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { labels: { color: tickColor, boxWidth: 12 } }, tooltip: { callbacks: { label: (c) => c.dataset.label + " " + money(c.parsed.y) } } },
+        scales: { x: { ticks: { color: tickColor, maxTicksLimit: 6 }, grid: { color: gridColor } },
+          y: { ticks: { color: tickColor, callback: (v) => "$" + v }, grid: { color: gridColor } } } }
+    });
   }
 
   function renderHeat() {
@@ -255,6 +318,10 @@
   document.querySelectorAll("[data-eq]").forEach((b) => b.addEventListener("click", () => {
     document.querySelectorAll("[data-eq]").forEach((x) => x.classList.toggle("on", x === b));
     state.eqMode = b.dataset.eq; renderEquity();
+  }));
+  document.querySelectorAll("[data-strat]").forEach((b) => b.addEventListener("click", () => {
+    document.querySelectorAll("[data-strat]").forEach((x) => x.classList.toggle("on", x === b));
+    state.strat = b.dataset.strat; state.shown = 50; applyStrategy(); render();
   }));
   $("heat").addEventListener("click", (e) => {
     const td = e.target.closest("td[data-coin]"); if (!td) return;
